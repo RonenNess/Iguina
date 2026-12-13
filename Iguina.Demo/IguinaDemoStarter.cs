@@ -379,6 +379,15 @@ PS. you can also change the way words wrap when exceeding the parent width."));
                     slider.Events.OnValueChanged = (Entity entity) => { label.Text = $"Slider Value: {slider.Value}"; };
                 }
 
+                panel.AddChild(new Paragraph(_system, @"Sliders can draw the filled part of the track with different graphics:"));
+                {
+                    var slider = panel.AddChild(new Slider(_system));
+                    slider.OverrideStyles.FilledTrackSourceRect = new Rectangle(133, 162, 80, 7);
+                    var label = panel.AddChild(new Label(_system, @$"Slider Value: {slider.Value}"));
+                    panel.AddChild(new RowsSpacer(_system, 2));
+                    slider.Events.OnValueChanged = (Entity entity) => { label.Text = $"Slider Value: {slider.Value}"; };
+                }
+
                 panel.AddChild(new Paragraph(_system, @"Sliders can also be vertical:"));
                 {
                     var slider = panel.AddChild(new Slider(_system, Orientation.Vertical));

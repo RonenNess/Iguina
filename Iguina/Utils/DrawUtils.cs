@@ -263,7 +263,8 @@ namespace Iguina.Utils
         /// <summary>
         /// Render stretched texture.
         /// </summary>
-        public static void Draw(IRenderer renderer, string? effectId, StretchedTexture texture, Rectangle dest, Color color, string defaultTexture)
+        /// <param name="sourceRectOverride">If set, will use this source rect instead of the texture's source rect.</param>
+        public static void Draw(IRenderer renderer, string? effectId, StretchedTexture texture, Rectangle dest, Color color, string defaultTexture, Rectangle? sourceRectOverride = null)
         {
             if (texture.ExtraSize.HasValue)
             {
@@ -276,7 +277,7 @@ namespace Iguina.Utils
             // to avoid glitches
             if (dest.Width <= 0 || dest.Height <= 0) { return; }
 
-            renderer.DrawTexture(effectId, texture.TextureId ?? defaultTexture, dest, texture.SourceRect, color);
+            renderer.DrawTexture(effectId, texture.TextureId ?? defaultTexture, dest, sourceRectOverride ?? texture.SourceRect, color);
         }
 
         /// <summary>

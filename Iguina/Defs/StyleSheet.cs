@@ -165,6 +165,12 @@ namespace Iguina.Defs
         /// Tree view: icon to show next to leaves.
         /// </summary>
         public IconTexture? TreeLeafIcon { get; set; }
+
+        /// <summary>
+        /// Slider only: if set, the filled part of the slider track (between the min value side and the handle) will be drawn from this source rect instead of the fill texture source rect.
+        /// Applies to 'FillTextureFramed' (replaces its external source rect, keeping the same frame width) and 'FillTextureStretched' (replaces its source rect).
+        /// </summary>
+        public Rectangle? FilledTrackSourceRect { get; set; }
     }
 
     /// <summary>

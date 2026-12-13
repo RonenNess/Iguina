@@ -740,6 +740,8 @@ Or using `FrameWidth`:
 }
 ```
 
+From code, `WithSourceRect(rect)` returns a copy of a framed texture with a different `ExternalSourceRect`, keeping the same frame width.
+
 ### **StretchedTexture**
 
 A simple texture rendered over the entity's destination rectangle, stretched to cover the entire region.
@@ -997,6 +999,7 @@ For each state, you can define the following properties:
 * **BoxOutlineColor** (Color): Bounding rectangle outline color.
 * **TreeExpandText** / **TreeCollapseText** / **TreeLeafText** (string): Tree view only (toggles stylesheet): texts to show on the button of a collapsed branch, an expanded branch, and next to leaves.
 * **TreeExpandIcon** / **TreeCollapseIcon** / **TreeLeafIcon** (IconTexture): Tree view only (toggles stylesheet): icons to show next to the button of a collapsed branch, an expanded branch, and next to leaves.
+* **FilledTrackSourceRect** (Rectangle): Slider only: if set, the filled part of the track (from the min value side to the handle) is drawn from this source rect, instead of the fill texture's source rect. See [Slider Filled Track](#filled-track).
 
 Here's an example of a button stylesheet, taken from the built-in theme:
 
@@ -1645,6 +1648,32 @@ How much to change the slider value when the mouse wheel scrolls over it.
 ### `KeyboardStep`
 
 How much to change the slider value when the user interacts with it via keyboard (arrow keys on a focused slider).
+
+### Filled Track
+
+Sliders can draw the part of the track between the min value side and the handle (the 'filled' part) with a different graphics.
+To do so, set `FilledTrackSourceRect` in the slider stylesheet. The filled part replaces the regular track graphics, from the slider edge up to the handle center:
+
+- With `FillTextureFramed`, `FilledTrackSourceRect` replaces the `ExternalSourceRect`, and the frame keeps the same width.
+- With `FillTextureStretched`, `FilledTrackSourceRect` replaces the `SourceRect`.
+
+For horizontal sliders the filled part is on the left (or right, if `FlippedDirection` is set), and for vertical sliders it's at the bottom (or top, if `FlippedDirection` is set).
+
+```json
+{
+	"Default": {
+		"FillTextureFramed": {
+			"InternalSourceRect": {"X": 5, "Y": 112, "Width": 70, "Height": 7},
+			"ExternalSourceRect": {"X": 0, "Y": 112, "Width": 80, "Height": 7}
+		},
+		"FilledTrackSourceRect": {"X": 133, "Y": 162, "Width": 80, "Height": 7}
+	}
+}
+```
+
+Like other stylesheet properties, it can be set per state (for example, to highlight the filled part when the slider is targeted).
+
+To customize how the filled part is drawn, inherit from `Slider` and override `DrawFilledTrack()`.
 
 ## ProgressBar
 
@@ -2835,6 +2864,12 @@ All changes:
 - Fixed `Paragraph.MeasureText()` ignoring the `TextSpacing` style property, which made measured text narrower than drawn text.
 - Fixed changing `Paragraph.TextOverflowMode` not taking effect until the text changes.
 - Demo: added tree view example, and made the demo selection panel scrollable when it doesn't fit the screen.
+
+## 1.1.11
+
+- Added `FilledTrackSourceRect` stylesheet property to sliders, to draw the filled part of the track (between the min value side and the handle) with a different source rect.
+- Added `FramedTexture.WithSourceRect()`, to create a copy of a framed texture from a different source rect.
+- Added protected `DrawWithStateInterpolation()`, `DrawStateFill()` and `GetStateTintColor()` to `Entity`, to help custom entities draw fill textures with state transitions.
 
 # License
 

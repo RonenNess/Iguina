@@ -1288,111 +1288,136 @@ namespace Iguina.Entities
         {
             if (DrawFillTexture)
             {
-                // get current state
-                var state = State;
+                DrawWithStateInterpolation((state, alpha) => DrawStateFill(state, boundingRect, alpha));
+            }
+        }
 
-                // draw given state fill textures
-                void DrawStateFill(EntityState state, Rectangle boundingRect, float alpha)
+        /// <summary>
+        /// Invoke a drawing callback for the current state, or for the previous and current states when interpolating between states.
+        /// </summary>
+        /// <param name="drawState">Drawing callback, that gets the state to draw and its opacity factor.</param>
+        protected void DrawWithStateInterpolation(Action<EntityState, float> drawState)
+        {
+            // get current state
+            var state = State;
+
+            // draw state with interpolation
+            if (InterpolateStates && (_interpolateToNextState < 1f))
+            {
+                // this only happens when the entity appears, and we want to 'fade in'
+                if ((_prevState == state) && (state == EntityState.Default))
                 {
-                    // get color
-                    var color = StyleSheet.GetProperty("TintColor", state, Color.White, OverrideStyles)!;
-
-                    // get background color
-                    var backColor = StyleSheet.GetProperty("BackgroundColor", state, new Color(0, 0, 0, 0), OverrideStyles)!;
-
-                    // animate colors
-                    if (ColorAnimator != null)
-                    {
-                        color = ColorAnimator(this, color);
-                    }
-
-                    // apply alpha
-                    if (alpha < 1f)
-                    {
-                        color.A = (byte)((float)color.A * alpha);
-                        backColor.A = (byte)((float)backColor.A * alpha);
-                    }
-
-                    // draw background color
-                    if (backColor.A > 0)
-                    {
-                        var backColorMargins = StyleSheet.GetProperty<Sides?>("BackgroundColorPadding", state, null, OverrideStyles)!;
-                        if (backColorMargins.HasValue)
-                        {
-                            var backColorRect = boundingRect;
-                            backColorRect.X += backColorMargins.Value.Left;
-                            backColorRect.Width -= backColorMargins.Value.Right + backColorMargins.Value.Left;
-                            backColorRect.Y += backColorMargins.Value.Top;
-                            backColorRect.Height -= backColorMargins.Value.Bottom + backColorMargins.Value.Top;
-                            UISystem.Renderer.DrawRectangle(backColorRect, backColor);
-                        }
-                        else
-                        {
-                            UISystem.Renderer.DrawRectangle(boundingRect, backColor);
-                        }
-                    }
-
-                    // not visible? skip
-                    if (color.A == 0) { return; }
-
-                    // get effect
-                    var effectId = StyleSheet.GetProperty<string>("EffectIdentifier", state, null, OverrideStyles);
-
-                    // draw stretch texture
-                    var stexture = StyleSheet.GetProperty<StretchedTexture>("FillTextureStretched", state, null, OverrideStyles);
-                    if (stexture != null)
-                    {
-                        DrawUtils.Draw(UISystem.Renderer, effectId, stexture, boundingRect, color, UISystem.SystemStyleSheet.DefaultTexture);
-                    }
-
-                    // draw icon texture
-                    var sicon = StyleSheet.GetProperty<IconTexture>("Icon", state, null, OverrideStyles);
-                    if (sicon != null)
-                    {
-                        var dest = new Rectangle(boundingRect.X, boundingRect.Y, 
-                            (int)(sicon.SourceRect.Width * sicon.TextureScale * UISystem.SystemStyleSheet.TextureScale), 
-                            (int)(sicon.SourceRect.Height * sicon.TextureScale * UISystem.SystemStyleSheet.TextureScale));
-                        if (sicon.CenterHorizontally)
-                        {
-                            dest.X += boundingRect.Width / 2 - dest.Width / 2;
-                        }
-                        if (sicon.CenterVertically)
-                        {
-                            dest.Y += boundingRect.Height / 2 - dest.Height / 2;
-                        }
-                        dest.X += sicon.Offset.X;
-                        dest.Y += sicon.Offset.Y;
-                        DrawUtils.Draw(UISystem.Renderer, effectId, sicon, dest, color, UISystem.SystemStyleSheet.DefaultTexture);
-                    }
-
-                    // draw framed texture
-                    var ftexture = StyleSheet.GetProperty<FramedTexture>("FillTextureFramed", state, null, OverrideStyles);
-                    if (ftexture != null)
-                    {
-                        DrawUtils.Draw(UISystem.Renderer, effectId, ftexture, boundingRect, color, UISystem.SystemStyleSheet.TextureScale, UISystem.SystemStyleSheet.DefaultTexture);
-                    }
+                    drawState(state, _interpolateToNextState);
                 }
-
-                // draw state with interpolation
-                if (InterpolateStates && (_interpolateToNextState < 1f))
-                {
-                    // this only happens when the entity appears, and we want to 'fade in'
-                    if ((_prevState == state) && (state == EntityState.Default))
-                    {
-                        DrawStateFill(state, boundingRect, _interpolateToNextState);
-                    }
-                    // actual state change
-                    else
-                    {
-                        DrawStateFill(_prevState, boundingRect, 1f);
-                        DrawStateFill(state, boundingRect, _interpolateToNextState);
-                    }
-                }
-                // draw current state without interpolation
+                // actual state change
                 else
                 {
-                    DrawStateFill(state, boundingRect, 1f);
+                    drawState(_prevState, 1f);
+                    drawState(state, _interpolateToNextState);
                 }
+            }
+            // draw current state without interpolation
+            else
+            {
+                drawState(state, 1f);
+            }
+        }
+
+        /// <summary>
+        /// Get the tint color to draw textures with for a given state, after applying the color animator and opacity factor.
+        /// </summary>
+        /// <param name="state">State to get tint color for.</param>
+        /// <param name="alpha">Opacity factor.</param>
+        /// <returns>Tint color.</returns>
+        protected Color GetStateTintColor(EntityState state, float alpha)
+        {
+            var color = StyleSheet.GetProperty("TintColor", state, Color.White, OverrideStyles)!;
+            if (ColorAnimator != null)
+            {
+                color = ColorAnimator(this, color);
+            }
+            if (alpha < 1f)
+            {
+                color.A = (byte)((float)color.A * alpha);
+            }
+            return color;
+        }
+
+        /// <summary>
+        /// Draw the background color and fill textures of a given state.
+        /// </summary>
+        /// <param name="state">State to draw.</param>
+        /// <param name="boundingRect">Region to draw on.</param>
+        /// <param name="alpha">Opacity factor.</param>
+        protected void DrawStateFill(EntityState state, Rectangle boundingRect, float alpha)
+        {
+            // get color
+            var color = GetStateTintColor(state, alpha);
+
+            // get background color
+            var backColor = StyleSheet.GetProperty("BackgroundColor", state, new Color(0, 0, 0, 0), OverrideStyles)!;
+            if (alpha < 1f)
+            {
+                backColor.A = (byte)((float)backColor.A * alpha);
+            }
+
+            // draw background color
+            if (backColor.A > 0)
+            {
+                var backColorMargins = StyleSheet.GetProperty<Sides?>("BackgroundColorPadding", state, null, OverrideStyles)!;
+                if (backColorMargins.HasValue)
+                {
+                    var backColorRect = boundingRect;
+                    backColorRect.X += backColorMargins.Value.Left;
+                    backColorRect.Width -= backColorMargins.Value.Right + backColorMargins.Value.Left;
+                    backColorRect.Y += backColorMargins.Value.Top;
+                    backColorRect.Height -= backColorMargins.Value.Bottom + backColorMargins.Value.Top;
+                    UISystem.Renderer.DrawRectangle(backColorRect, backColor);
+                }
+                else
+                {
+                    UISystem.Renderer.DrawRectangle(boundingRect, backColor);
+                }
+            }
+
+            // not visible? skip
+            if (color.A == 0) { return; }
+
+            // get effect
+            var effectId = StyleSheet.GetProperty<string>("EffectIdentifier", state, null, OverrideStyles);
+
+            // draw stretch texture
+            var stexture = StyleSheet.GetProperty<StretchedTexture>("FillTextureStretched", state, null, OverrideStyles);
+            if (stexture != null)
+            {
+                DrawUtils.Draw(UISystem.Renderer, effectId, stexture, boundingRect, color, UISystem.SystemStyleSheet.DefaultTexture);
+            }
+
+            // draw icon texture
+            var sicon = StyleSheet.GetProperty<IconTexture>("Icon", state, null, OverrideStyles);
+            if (sicon != null)
+            {
+                var dest = new Rectangle(boundingRect.X, boundingRect.Y, 
+                    (int)(sicon.SourceRect.Width * sicon.TextureScale * UISystem.SystemStyleSheet.TextureScale), 
+                    (int)(sicon.SourceRect.Height * sicon.TextureScale * UISystem.SystemStyleSheet.TextureScale));
+                if (sicon.CenterHorizontally)
+                {
+                    dest.X += boundingRect.Width / 2 - dest.Width / 2;
+                }
+                if (sicon.CenterVertically)
+                {
+                    dest.Y += boundingRect.Height / 2 - dest.Height / 2;
+                }
+                dest.X += sicon.Offset.X;
+                dest.Y += sicon.Offset.Y;
+                DrawUtils.Draw(UISystem.Renderer, effectId, sicon, dest, color, UISystem.SystemStyleSheet.DefaultTexture);
+            }
+
+            // draw framed texture
+            var ftexture = StyleSheet.GetProperty<FramedTexture>("FillTextureFramed", state, null, OverrideStyles);
+            if (ftexture != null)
+            {
+                DrawUtils.Draw(UISystem.Renderer, effectId, ftexture, boundingRect, color, UISystem.SystemStyleSheet.TextureScale, UISystem.SystemStyleSheet.DefaultTexture);
             }
         }
 

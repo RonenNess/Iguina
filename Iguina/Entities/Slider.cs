@@ -247,7 +247,101 @@ namespace Iguina.Entities
                 _handleOriginalLength = null;
             }
 
+            // draw the filled part of the track
+            if (!dryRun)
+            {
+                DrawFilledTrack(ret.BoundingRect, ret.InternalBoundingRect);
+            }
+
             return ret;
+        }
+
+        /// <summary>
+        /// Draw the filled part of the track (between the min value side and the handle), if the stylesheet defines 'FilledTrackSourceRect'.
+        /// </summary>
+        /// <param name="boundingRect">Slider bounding rect.</param>
+        /// <param name="internalBoundingRect">Slider internal bounding rect (the region the handle moves on).</param>
+        protected virtual void DrawFilledTrack(Rectangle boundingRect, Rectangle internalBoundingRect)
+        {
+            // no fill textures or no range? skip
+            if (!DrawFillTexture || (ValueRange <= 0) || !Handle.Visible) { return; }
+
+            // get handle center position, relative to the internal region start
+            bool horizontal = (Orientation == Orientation.Horizontal);
+            int handleCenter = (int)_currHandleOffset + (horizontal ? Handle.LastBoundingRect.Width : Handle.LastBoundingRect.Height) / 2;
+
+            // calculate the filled region. min value is on the left for horizontal sliders, and at the bottom for vertical sliders (unless flipped)
+            var filledRect = boundingRect;
+            if (horizontal)
+            {
+                int split = Math.Clamp(internalBoundingRect.Left + handleCenter, boundingRect.Left, boundingRect.Right);
+                if (FlippedDirection) { filledRect.X = split; filledRect.Width = boundingRect.Right - split; }
+                else { filledRect.Width = split - boundingRect.Left; }
+            }
+            else
+            {
+                int split = Math.Clamp(internalBoundingRect.Top + handleCenter, boundingRect.Top, boundingRect.Bottom);
+                if (FlippedDirection) { filledRect.Height = split - boundingRect.Top; }
+                else { filledRect.Y = split; filledRect.Height = boundingRect.Bottom - split; }
+            }
+            if ((filledRect.Width <= 0) || (filledRect.Height <= 0)) { return; }
+
+            // clip to the filled region, without exceeding the current scissor region
+            var prevScissor = UISystem.Renderer.GetScissorRegion();
+            var clipRect = prevScissor.HasValue ? Rectangle.MergeRectangles(filledRect, prevScissor.Value) : filledRect;
+            if ((clipRect.Width <= 0) || (clipRect.Height <= 0)) { return; }
+            UISystem.Renderer.SetScissorRegion(clipRect);
+
+            // draw the fill textures over the entire slider, using the filled track source rect
+            DrawWithStateInterpolation((state, alpha) => DrawFilledTrackState(state, boundingRect, alpha));
+
+            // restore scissor region
+            if (prevScissor.HasValue) { UISystem.Renderer.SetScissorRegion(prevScissor.Value); }
+            else { UISystem.Renderer.ClearScissorRegion(); }
+        }
+
+        // cached framed textures with the filled track source rect
+        Dictionary<(FramedTexture, Rectangle), FramedTexture>? _filledTrackFramedTextures;
+
+        /// <summary>
+        /// Draw the fill textures of a given state, using the filled track source rect (if defined for this state).
+        /// </summary>
+        /// <param name="state">State to draw.</param>
+        /// <param name="boundingRect">Slider bounding rect.</param>
+        /// <param name="alpha">Opacity factor.</param>
+        void DrawFilledTrackState(EntityState state, Rectangle boundingRect, float alpha)
+        {
+            // get filled track source rect
+            var sourceRect = StyleSheet.GetProperty<Rectangle?>("FilledTrackSourceRect", state, null, OverrideStyles);
+            if (!sourceRect.HasValue) { return; }
+
+            // get color
+            var color = GetStateTintColor(state, alpha);
+            if (color.A == 0) { return; }
+
+            // get effect
+            var effectId = StyleSheet.GetProperty<string>("EffectIdentifier", state, null, OverrideStyles);
+
+            // draw stretch texture
+            var stexture = StyleSheet.GetProperty<StretchedTexture>("FillTextureStretched", state, null, OverrideStyles);
+            if (stexture != null)
+            {
+                DrawUtils.Draw(UISystem.Renderer, effectId, stexture, boundingRect, color, UISystem.SystemStyleSheet.DefaultTexture, sourceRect.Value);
+            }
+
+            // draw framed texture
+            var ftexture = StyleSheet.GetProperty<FramedTexture>("FillTextureFramed", state, null, OverrideStyles);
+            if (ftexture != null)
+            {
+                _filledTrackFramedTextures ??= new();
+                var key = (ftexture, sourceRect.Value);
+                if (!_filledTrackFramedTextures.TryGetValue(key, out var filledTexture))
+                {
+                    filledTexture = ftexture.WithSourceRect(sourceRect.Value);
+                    _filledTrackFramedTextures[key] = filledTexture;
+                }
+                DrawUtils.Draw(UISystem.Renderer, effectId, filledTexture, boundingRect, color, UISystem.SystemStyleSheet.TextureScale, UISystem.SystemStyleSheet.DefaultTexture);
+            }
         }
 
         /// <inheritdoc/>

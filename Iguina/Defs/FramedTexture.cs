@@ -110,5 +110,29 @@ namespace Iguina.Defs
         /// Offset in pixels.
         /// </summary>
         public Point Offset { get; set; }
+
+        /// <summary>
+        /// Create a copy of this framed texture, but with a different external source rect.
+        /// The frame keeps the same width, and the internal source rect is moved and resized to match the new external source rect.
+        /// </summary>
+        /// <param name="externalSourceRect">New external source rect.</param>
+        /// <returns>New framed texture.</returns>
+        public FramedTexture WithSourceRect(Rectangle externalSourceRect)
+        {
+            var external = ExternalSourceRect;
+            var internalRect = InternalSourceRect;
+            return new FramedTexture()
+            {
+                TextureId = TextureId,
+                ExternalSourceRect = externalSourceRect,
+                InternalSourceRect = new Rectangle(
+                    externalSourceRect.X + (internalRect.X - external.X),
+                    externalSourceRect.Y + (internalRect.Y - external.Y),
+                    internalRect.Width + (externalSourceRect.Width - external.Width),
+                    internalRect.Height + (externalSourceRect.Height - external.Height)),
+                TextureScale = TextureScale,
+                Offset = Offset
+            };
+        }
     }
 }
