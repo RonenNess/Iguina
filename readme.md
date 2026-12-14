@@ -2871,6 +2871,10 @@ All changes:
 - Added `FramedTexture.WithSourceRect()`, to create a copy of a framed texture from a different source rect.
 - Added protected `DrawWithStateInterpolation()`, `DrawStateFill()` and `GetStateTintColor()` to `Entity`, to help custom entities draw fill textures with state transitions.
 
+## 1.1.12
+
+- Fixed a crash (`ArgumentException` from `Math.Clamp`) when drawing a slider's filled track while the slider has no size, for example a scrollbar inside a list or dropdown too short to fit it.
+
 # License
 
 `Iguina` is distributed under the permissive MIT license.

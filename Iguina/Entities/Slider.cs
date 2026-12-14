@@ -266,6 +266,10 @@ namespace Iguina.Entities
             // no fill textures or no range? skip
             if (!DrawFillTexture || (ValueRange <= 0) || !Handle.Visible) { return; }
 
+            // a slider squeezed to nothing (a scrollbar in a list too short for it) has no track to fill, and its
+            // inverted rect would make the clamps below throw
+            if ((boundingRect.Width <= 0) || (boundingRect.Height <= 0)) { return; }
+
             // get handle center position, relative to the internal region start
             bool horizontal = (Orientation == Orientation.Horizontal);
             int handleCenter = (int)_currHandleOffset + (horizontal ? Handle.LastBoundingRect.Width : Handle.LastBoundingRect.Height) / 2;
