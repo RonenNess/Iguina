@@ -2874,7 +2874,7 @@ All changes:
 ## 1.1.12
 
 - Fixed a crash (`ArgumentException` from `Math.Clamp`) when drawing a slider's filled track while the slider has no size, for example a scrollbar inside a list or dropdown too short to fit it.
-- Fixed `BringToFront()` / `PushToBack()` adding the entity to its parent twice when called during an update (for example from `BeforeUpdate`), which left a copy on screen after the entity was removed.
+- Fixed `BringToFront()` / `PushToBack()` adding the entity to its parent twice when called during an update (for example from `BeforeUpdate`), which left a copy on screen after the entity was removed. An entity can no longer be in its parent's children list twice.
 - Fixed an entity that was added during an update and removed before the next one coming back after its removal.
 
 # License

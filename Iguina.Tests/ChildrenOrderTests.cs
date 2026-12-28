@@ -94,5 +94,43 @@ namespace Iguina.Tests
             _system.Update(DeltaTime);
             AssertChildren(_second, _third, _first);
         }
+
+        [Test]
+        public void RandomChangesNeverDuplicateOrLoseChildren()
+        {
+            const int Rounds = 2000;
+            const int MaxChangesPerRound = 6;
+            var random = new Random(1);
+            var entities = new[] { _second, _third, new Entity(_system, null!), new Entity(_system, null!) };
+
+            void ChangeRandomly()
+            {
+                for (int i = random.Next(MaxChangesPerRound); i > 0; i--)
+                {
+                    var entity = entities[random.Next(entities.Length)];
+                    if (entity.Parent == null) { _system.Root.AddChild(entity, (random.Next(2) == 0) ? 0 : null); }
+                    else
+                    {
+                        switch (random.Next(3))
+                        {
+                            case 0: entity.RemoveSelf(); break;
+                            case 1: entity.BringToFront(); break;
+                            default: entity.PushToBack(); break;
+                        }
+                    }
+                }
+            }
+
+            for (int round = 0; round < Rounds; round++)
+            {
+                RunDuringUpdate(ChangeRandomly);
+                ChangeRandomly();
+                _system.Update(DeltaTime);
+
+                var children = new List<Entity>();
+                _system.Root.IterateChildren((Entity child) => { children.Add(child); return true; });
+                Assert.That(children, Is.EquivalentTo(entities.Where(x => x.Parent != null).Append(_first)));
+            }
+        }
     }
 }

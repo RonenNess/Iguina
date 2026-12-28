@@ -657,14 +657,7 @@ namespace Iguina.Entities
             else
             {
                 AddAndRemoveDelayedEntities();
-                if (index.HasValue)
-                {
-                    _children.Insert(index.Value, child);
-                }
-                else
-                {
-                    _children.Add(child);
-                }
+                InsertToChildrenList(child, index);
             }
 
             child.Parent = this;
@@ -741,6 +734,27 @@ namespace Iguina.Entities
         }
 
         /// <summary>
+        /// Put a child in the children list, moving it if it's already there, so an entity can never be in the list twice.
+        /// All additions to the list must go through here. Must not be called while the list is locked.
+        /// </summary>
+        /// <param name="child">Child to put in the list.</param>
+        /// <param name="index">Index to insert at, or null for the end of the list.</param>
+        void InsertToChildrenList(Entity child, int? index)
+        {
+            // removing the existing copy may leave the index past the end
+            if (_children.Remove(child) && (index > _children.Count)) { index = _children.Count; }
+
+            if (index.HasValue)
+            {
+                _children.Insert(index.Value, child);
+            }
+            else
+            {
+                _children.Add(child);
+            }
+        }
+
+        /// <summary>
         /// Add / remove entities that are delayed because children list was locked.
         /// </summary>
         void AddAndRemoveDelayedEntities()
@@ -758,14 +772,7 @@ namespace Iguina.Entities
             {
                 foreach (var entity in _entitiesToAdd)
                 {
-                    if (entity.InsertAt.HasValue)
-                    {
-                        _children.Insert(entity.InsertAt.Value, entity.Entity);
-                    }
-                    else
-                    {
-                        _children.Add(entity.Entity);
-                    }
+                    InsertToChildrenList(entity.Entity, entity.InsertAt);
                 }
                 _entitiesToAdd.Clear();
             }
