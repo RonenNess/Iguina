@@ -648,14 +648,15 @@ namespace Iguina.Entities
             UISystem.ValidateThreadId();
 
             // if children list is locked, add later
+            // note: a delayed removal of the same child must stay, or it will end up in the list twice
             if (_childrenListLocked > 0)
             {
                 _entitiesToAdd.Add((child, index));
-                _entitiesToRemove.Remove(child);
             }
             // add to children list
             else
             {
+                AddAndRemoveDelayedEntities();
                 if (index.HasValue)
                 {
                     _children.Insert(index.Value, child);
@@ -693,6 +694,7 @@ namespace Iguina.Entities
             // remove from children list
             else
             {
+                AddAndRemoveDelayedEntities();
                 _children.Remove(child);
             }
 
